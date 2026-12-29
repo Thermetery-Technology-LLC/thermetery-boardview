@@ -4,23 +4,30 @@ on:
   push:
     branches: [fix/28-allegro-brd]
   workflow_dispatch:
+    inputs:
+      runner:
+        description: GitHub-hosted Mac image
+        type: choice
+        default: macos-26-intel
+        options: [macos-26-intel, xcode-27]
+        required: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: ios-preflight-${{ github.ref }}
+  group: ios-devices-${{ github.ref }}-${{ inputs.runner || 'macos-26-intel' }}
   cancel-in-progress: true
 
 jobs:
   ios:
-    # Exercise both the current device SDK baseline and the upcoming one.
-    # Each runner uses its own host architecture for the two simulators.
+    # Give each simulator its own VM. Shared hosts can take several minutes
+    # to cold-boot iOS and register the embedded Python frameworks.
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-26-intel, xcode-27]
-    runs-on: ${{ matrix.runner }}
+        family: [iPhone, iPad]
+    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -28,7 +35,7 @@ jobs:
           persist-credentials: false
       - name: Check toolchain and install XcodeGen
         run: |
-          if [[ "${{ matrix.runner }}" == xcode-27 ]]; then
+          if [[ "${{ inputs.runner }}" == xcode-27 ]]; then
             test "$(uname -m)" = arm64
             xcrun --sdk iphoneos --show-sdk-version | grep '^27[.]'
           fi
@@ -39,6 +46,8 @@ jobs:
           unzip -q xcodegen.zip
           "$RUNNER_TEMP/xcodegen/bin/xcodegen" --version
           echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+      - name: Start simulator while building
+        run: python3 ios/check_simulators.py --boot "${{ matrix.family }}"
       - name: Generate native iPhone and iPad project
         working-directory: ios
         run: |
@@ -47,12 +56,14 @@ jobs:
           ./fetch_deps.sh
           xcodegen generate
       - name: Archive Release for physical devices without distribution signing
+        if: matrix.family == 'iPhone'
         run: |
           xcodebuild -quiet -project ios/Boardview.xcodeproj -scheme Boardview \
             -configuration Release -xcconfig "$PWD/ios/AppStore.xcconfig" \
             -destination generic/platform=iOS -archivePath "$RUNNER_TEMP/Boardview.xcarchive" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive
       - name: Check device archive and packaged modules
+        if: matrix.family == 'iPhone'
         run: |
           app="$RUNNER_TEMP/Boardview.xcarchive/Products/Applications/Boardview.app"
           python3 ios/check_ios_app.py "$app"
@@ -66,14 +77,14 @@ jobs:
             -configuration Release -xcconfig "$PWD/ios/AppStore.xcconfig" \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/Sim" \
             ARCHS="$(uname -m)" SWIFT_ACTIVE_COMPILATION_CONDITIONS=BOARDVIEW_SMOKE build
-      - name: Import and search synthetic ASCII and binary BRDs on iPhone and iPad
+      - name: Import and search synthetic ASCII and binary BRDs
         run: |
           python3 ios/check_simulators.py \
             "$RUNNER_TEMP/Sim/Build/Products/Release-iphonesimulator/Boardview.app" \
-            "$RUNNER_TEMP/previews"
+            "$RUNNER_TEMP/previews" "${{ matrix.family }}"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: Simulator-previews-${{ matrix.runner }}-${{ github.sha }}
+          name: Simulator-preview-${{ matrix.family }}-${{ github.sha }}
           path: ${{ runner.temp }}/previews/*.png
           if-no-files-found: error
           retention-days: 14
