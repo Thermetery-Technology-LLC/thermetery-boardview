@@ -9,12 +9,18 @@ permissions:
   contents: read
 
 concurrency:
-  group: ios-preflight-27-${{ github.ref }}
+  group: ios-preflight-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   ios:
-    runs-on: xcode-27
+    # The device slice can be cross-built on Intel. Our simulator wheel is
+    # arm64 only, so exercise both simulators on the dedicated Xcode 27 image.
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-26-intel, xcode-27]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
     env:
       HOMEBREW_NO_AUTO_UPDATE: '1'
@@ -22,10 +28,12 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Check Xcode 27 and install XcodeGen
+      - name: Check toolchain and install XcodeGen
         run: |
-          test "$(uname -m)" = arm64
-          xcrun --sdk iphoneos --show-sdk-version | grep '^27[.]'
+          if [[ "${{ matrix.runner }}" == xcode-27 ]]; then
+            test "$(uname -m)" = arm64
+            xcrun --sdk iphoneos --show-sdk-version | grep '^27[.]'
+          fi
           command -v xcodegen || brew install xcodegen
       - name: Generate native iPhone and iPad project
         working-directory: ios
@@ -37,7 +45,7 @@ jobs:
       - name: Archive Release for physical devices without distribution signing
         run: |
           xcodebuild -quiet -project ios/Boardview.xcodeproj -scheme Boardview \
-            -configuration Release -xcconfig ios/AppStore.xcconfig \
+            -configuration Release -xcconfig "$PWD/ios/AppStore.xcconfig" \
             -destination generic/platform=iOS -archivePath "$RUNNER_TEMP/Boardview.xcarchive" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive
       - name: Check device archive and packaged modules
@@ -49,17 +57,20 @@ jobs:
             xcrun lipo "$app/Frameworks/$name.framework/$name" -verify_arch arm64
           done
       - name: Build for Apple silicon simulators
+        if: matrix.runner == 'xcode-27'
         run: |
           xcodebuild -quiet -project ios/Boardview.xcodeproj -scheme Boardview \
-            -configuration Release -xcconfig ios/AppStore.xcconfig \
+            -configuration Release -xcconfig "$PWD/ios/AppStore.xcconfig" \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/Sim" \
             ARCHS=arm64 SWIFT_ACTIVE_COMPILATION_CONDITIONS=BOARDVIEW_SMOKE build
       - name: Import and search synthetic ASCII and binary BRDs on iPhone and iPad
+        if: matrix.runner == 'xcode-27'
         run: |
           python3 ios/check_simulators.py \
             "$RUNNER_TEMP/Sim/Build/Products/Release-iphonesimulator/Boardview.app" \
             "$RUNNER_TEMP/previews"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: matrix.runner == 'xcode-27'
         with:
           name: Simulator-previews-${{ github.sha }}
           path: ${{ runner.temp }}/previews/*.png

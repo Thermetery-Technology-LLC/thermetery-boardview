@@ -74,7 +74,8 @@ def check_app(app):
     stdlib = app / "python/lib/python3.13"
     numpy = app / "app_packages/numpy"
     for package in (stdlib / "encodings", numpy):
-        require(any(package.glob("__init__.py*")), f"Missing Python package: {package}")
+        require((package / "__init__.py").is_file() or (package / "__init__.pyc").is_file(),
+                f"Missing Python package: {package}")
     for folder in (stdlib / "lib-dynload", numpy):
         require(any(folder.rglob("*.fwork")), f"Missing extension framework markers: {folder}")
 
