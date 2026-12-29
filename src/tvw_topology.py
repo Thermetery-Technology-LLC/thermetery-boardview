@@ -73,7 +73,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-import numpy as np
+try:
+    import numpy as np
+except ImportError:
+    # Explicitly routed boards can use the list-backed graph without
+    # running TVW's array-based file scanner.
+    np = None
 
 # READ-ONLY imports of the Phase 1 / production code. We never mutate
 # anything here; we only call into them.
@@ -1185,6 +1190,8 @@ class TraceGraph:
         + the four tolerance parameters + cache version. Stale caches
         are ignored and a fresh build is written.
         """
+        if np is None:
+            raise ImportError("TVW trace extraction requires NumPy")
         if use_cache:
             cached = cls._try_load_cache(path, endpoint_tol, via_tol,
                                          same_net_pad_tol, pad_to_trace_tol)

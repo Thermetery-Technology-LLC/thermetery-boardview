@@ -121,7 +121,7 @@ def _remember_show_all_pins(on: bool) -> None:
 _BOARD_FILETYPES = [
     ("Boardview", "*.cad *.brd *.brd2 *.bv *.tvw *.fz *.pcb *.asc"),
     ("GENCAD", "*.cad"),
-    ("OpenBoardView ASCII", "*.brd *.brd2 *.bv"),
+    ("OpenBoardView / Allegro BRD", "*.brd *.brd2 *.bv"),
     ("Teboview", "*.tvw"),
     ("Allegro Extracta (ASRock / ASUS)", "*.fz"),
     ("XZZPCB (MSI / repair shops)", "*.pcb"),

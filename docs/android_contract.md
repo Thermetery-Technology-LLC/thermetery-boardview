@@ -258,8 +258,8 @@ how the renderer is developed and tested without Android.
   the `src/` package (`__init__.py, ratsnest.py, runtime_paths.py,
   key_store.py, units.py, tvw_compal.py, tvw_topology.py`) and
   `src/parsers/` (`__init__.py, boardview.py, gencad_parser.py,
-  brd_parser.py, asc_parser.py, tvw_parser.py, tvw_master_fp.py,
-  tvw_trace_scanners.py, fz_parser.py, xzzpcb_parser.py,
+  brd_parser.py, allegro_parser.py, asc_parser.py, tvw_parser.py,
+  tvw_master_fp.py, tvw_trace_scanners.py, fz_parser.py, xzzpcb_parser.py,
   tvw_native.py, xzz_native.py`). The Gradle task fails the build if a
   listed file is missing — when a module moves or a new import is
   added to the core, update the list in the same change. (NEVER glob

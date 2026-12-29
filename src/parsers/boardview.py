@@ -8,6 +8,7 @@ content sniffing as a fallback) and returns a common BoardModel.
 Supported today:
   .cad                 — GENCAD 1.4 (Mentor / Teradyne)            full
   .brd .brd2 .bv       — OpenBoardView ASCII (BRD2 modern, legacy) full
+  .brd                 — Allegro 16.6 binary (see allegro_parser)
   .tvw                 — Teboview                                  full
                          (components, positions, per-chip pins, and
                          pin↔net mapping via the 38-byte pad records
@@ -42,6 +43,7 @@ from typing import Callable, Optional, Tuple, Union
 from .gencad_parser import BoardModel, Component, Shape
 from .gencad_parser import parse as _parse_gencad
 from .brd_parser import parse as _parse_brd
+from .allegro_parser import MAGIC as _ALLEGRO_MAGIC
 from .tvw_parser import parse as _parse_tvw
 from .fz_parser import parse as _parse_fz, FZKeyError
 from .xzzpcb_parser import parse as _parse_xzzpcb
@@ -68,7 +70,7 @@ class FormatSpec:
     sniff: Optional[Callable[[bytes, str], bool]] = None
 
 
-# Sniff order matters: binary magic checks (XZZPCB) run before ASCII
+# Sniff order matters: binary magic checks run before ASCII
 # marker scans so obfuscated binaries never match a text heuristic.
 # Parser callables are late-binding lambdas so tests (and debugging
 # sessions) can monkeypatch the module-level _parse_* names and have the
@@ -78,6 +80,10 @@ FORMATS: Tuple[FormatSpec, ...] = (
         "xzzpcb", (".pcb",), lambda p, **kw: _parse_xzzpcb(p, **kw),
         accepts_key=True,
         sniff=lambda head, _text: bool(head[:0x40]) and _verify_xzzpcb(head[:0x40]),
+    ),
+    FormatSpec(
+        "allegro", (), lambda p: _parse_brd(p),
+        sniff=lambda head, _text: head.startswith(_ALLEGRO_MAGIC),
     ),
     FormatSpec(
         "gencad", (".cad",), lambda p: _parse_gencad(p),

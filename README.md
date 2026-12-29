@@ -18,6 +18,7 @@ repo.
 | --------------------------- | ------------------------- | ------------------------------ |
 | GENCAD 1.4                  | `.cad`                    | Mentor / Teradyne ASCII        |
 | OpenBoardView ASCII         | `.brd`, `.brd2`, `.bv`    | BRD2 (modern) and legacy BRD   |
+| Allegro 16.6 binary         | `.brd`                    | [Metric layout from issue #28](docs/allegro_brd.md), placed pins, named nets, straight traces and through vias |
 | Teboview — Gigabyte         | `.tvw`                    | binary; pin↔net + traces       |
 | Teboview — Compal / Lenovo  | `.tvw`                    | binary; auto-detected variant (Thinkpad NM-B501, etc.); connector + chip-class decoding |
 | Allegro Extracta `.fz`      | `.fz`                     | binary; ASRock = zlib-only, ASUS = RC6+zlib (needs an FZKey at `private/fz_key.txt`) |
@@ -227,7 +228,8 @@ warn at launch if any library is missing.
 # Parsers (shared by the viewer, the walker, and the Android export)
 src/parsers/boardview.py           unified loader — one FORMATS table drives extension dispatch + content sniff
 src/parsers/gencad_parser.py       .cad  → BoardModel (also defines the BoardModel/Component/Shape contract)
-src/parsers/brd_parser.py          .brd / .brd2 / .bv  → BoardModel
+src/parsers/brd_parser.py          .brd / .brd2 / .bv  → binary dispatch or ASCII BoardModel
+src/parsers/allegro_parser.py      Allegro 16.6 binary .brd → BoardModel + routed topology
 src/parsers/asc_parser.py          .asc directory set (eM-Test Expert ICT)  → BoardModel
 src/parsers/fz_parser.py           .fz (Allegro Extracta)  → BoardModel  (RC6 pieces MIT)
 src/parsers/xzzpcb_parser.py       .pcb (XZZPCB V1.0)  → BoardModel  (port of XZZPCBFile.cpp + dhuertas/DES, MIT)

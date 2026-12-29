@@ -465,6 +465,13 @@ def _load_traces() -> str:
 
     seg_arr = getattr(topo, "_seg_arrays", None)
     layer_names = list(getattr(topo, "_layer_names", []) or [])
+    # Preserve stack order and layers without tracks (e.g. Allegro
+    # power planes) on both the array and list paths.
+    name_to_out = {name: i for i, name in enumerate(out_layers)}
+    for name in layer_names:
+        if name not in name_to_out:
+            name_to_out[name] = len(out_layers)
+            out_layers.append(name)
 
     if seg_arr is not None:
         # Numpy fast path — replicates board_canvas._segments_arrays
@@ -478,16 +485,7 @@ def _load_traces() -> str:
         seg_y2 = seg_arr["y2"].tolist()
         layer_bytes = seg_arr["layer"].tolist()
         if layer_names:
-            byte_to_out: List[int] = []
-            for name in layer_names:
-                if name == "TOP":
-                    byte_to_out.append(0)
-                elif name == "BOTTOM":
-                    byte_to_out.append(1)
-                else:
-                    if name not in out_layers:
-                        out_layers.append(name)
-                    byte_to_out.append(out_layers.index(name))
+            byte_to_out = [name_to_out[name] for name in layer_names]
             n_names = len(byte_to_out)
             seg_layer = [byte_to_out[b] if 0 <= b < n_names else 0
                          for b in layer_bytes]
@@ -503,7 +501,6 @@ def _load_traces() -> str:
     else:
         # Legacy dataclass path (board_canvas._segments_arrays fallback): seg.layer is the
         # layer NAME string here.
-        name_to_out: Dict[str, int] = {"TOP": 0, "BOTTOM": 1}
         for seg in topo.segments:
             seg_x1.append(_num(seg.x1))
             seg_y1.append(_num(seg.y1))

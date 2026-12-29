@@ -3103,7 +3103,7 @@ class WalkerApp(tk.Tk):
             title="Open boardview",
             filetypes=[("Boardview", "*.cad *.brd *.brd2 *.bv *.tvw *.fz *.pcb *.asc"),
                        ("GENCAD", "*.cad"),
-                       ("OpenBoardView ASCII", "*.brd *.brd2 *.bv"),
+                       ("OpenBoardView / Allegro BRD", "*.brd *.brd2 *.bv"),
                        ("Teboview", "*.tvw"),
                        ("ASRock / ASUS Allegro Extracta", "*.fz"),
                        ("XZZPCB (MSI / repair shops)", "*.pcb"),

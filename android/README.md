@@ -22,8 +22,8 @@ Python sources are **not** checked in under `android/` — a Gradle task
 root into `app/build/staged-python/` before Chaquopy packages them,
 preserving the `src/` package paths (contract §6). The authoritative
 list is `pythonRootModules` + `pythonPackageModules` in
-`app/build.gradle.kts` (`board_export.py` plus the `src/` parser core,
-19 files today). If the build fails with `stagePythonSources: missing
+`app/build.gradle.kts` (`board_export.py` plus the `src/` parser core).
+If the build fails with `stagePythonSources: missing
 module(s)`, the named file does not exist at the repo root — supply the
 module or update the staging list *together with* the code change that
 moved it.

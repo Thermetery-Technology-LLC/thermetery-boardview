@@ -142,7 +142,7 @@
 				<string>public.data</string>
 			</array>
 			<key>UTTypeDescription</key>
-			<string>OpenBoardView ASCII boardview</string>
+			<string>OpenBoardView / Allegro boardview</string>
 			<key>UTTypeIdentifier</key>
 			<string>com.thermetery.boardview.brd</string>
 			<key>UTTypeTagSpecification</key>

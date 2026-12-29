@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Thermetery Technology LLC
 
 """
+Dispatch binary Allegro boards to the independent allegro_parser.
 Parse the ASCII boardview formats maintained and documented by
 OpenBoardView — BRD2 (modern) and the legacy Allegro-style BRD —
 into a BoardModel compatible with gencad_parser. Independent Python
@@ -48,19 +49,25 @@ Pin names are not stored in the file, so we use sequential "1", "2",
 from pathlib import Path
 from typing import Dict, List, Tuple
 
+from . import allegro_parser
 from .gencad_parser import BoardModel, Component, Shape
 
 
 def parse(path: Path) -> BoardModel:
-    text = Path(path).read_text(encoding="utf-8", errors="replace")
+    with Path(path).open("rb") as stream:
+        prefix = stream.read(4)
+        stream.seek(0)
+        if prefix == allegro_parser.MAGIC:
+            return allegro_parser.parse(stream.read())
+        text = stream.read().decode("utf-8", errors="replace")
     head = text[:8000]
     if "BRDOUT:" in head and ("NETS:" in head or "PARTS:" in head):
         return _parse_brd2(text)
     if "var_data:" in head and "Format:" in head:
         return _parse_brd_legacy(text)
     raise ValueError(
-        f"{path.name}: not recognised as BRD2 or legacy BRD "
-        "(missing 'BRDOUT:' / 'var_data:' markers)"
+        f"{path.name}: not recognised as BRD2, legacy BRD or a supported "
+        "Allegro binary board"
     )
 
 
