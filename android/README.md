@@ -64,11 +64,27 @@ C:/Android/gradle-8.10.2/bin/gradle.bat -p android :app:assembleDebug --console=
 - `:app:stagePythonSources` runs before every Python-touching task (see
   "Layout / ownership" above).
 
-The debug APK lands at:
+The debug APK uses the label **Boardview Debug** and application ID
+`com.thermetery.boardview.debug`. It has separate storage and can be
+installed alongside the release. The build writes the APK to
 
 ```
 android/app/build/outputs/apk/debug/app-debug.apk
 ```
+
+### GitHub Actions
+
+The **Build Android debug APK** workflow runs on pushes to
+`fix/28-allegro-brd`. It sets up JDK 17, Python 3.13, Gradle 8.10.2
+and Android SDK 35, runs the binary BRD parser tests, then builds and
+verifies the debug APK. The workflow has read-only repository access
+and uses the runner's temporary debug key. It needs no signing secrets.
+
+Download the artifact from a successful run within 14 days and unzip
+it to get `Boardview-debug.apk` and `SHA256SUMS.txt`. A later run may
+use a different debug certificate. If Android reports a signature
+conflict, remove only **Boardview Debug** before installing the new
+debug build. This clears that debug app's local data.
 
 ## Run on the emulator
 
@@ -82,7 +98,7 @@ $sdk = "F:/Android_SDK"
 & "$sdk/emulator/emulator.exe" -list-avds
 & "$sdk/emulator/emulator.exe" -avd <avd-name>          # leave running
 & "$sdk/platform-tools/adb.exe" install -r android/app/build/outputs/apk/debug/app-debug.apk
-& "$sdk/platform-tools/adb.exe" shell am start -n com.thermetery.boardview/.MainActivity
+& "$sdk/platform-tools/adb.exe" shell am start -n com.thermetery.boardview.debug/com.thermetery.boardview.MainActivity
 ```
 
 Useful logcat tags:
@@ -174,6 +190,6 @@ adb shell pm query-activities -a android.intent.action.VIEW -t application/octet
   `filesDir/keys/<format>.txt`; it is supplied automatically next time.
   `android:allowBackup="false"` keeps keys out of cloud backups. To forget
   keys: Settings → Apps → Boardview → Clear storage (or delete the file via
-  `adb shell run-as com.thermetery.boardview rm files/keys/<format>.txt`).
+  `adb shell run-as com.thermetery.boardview.debug rm files/keys/<format>.txt`).
 - Renderer-without-Android development (desktop browser) is covered by the
   contract's dev-harness rule and needs nothing from this shell.

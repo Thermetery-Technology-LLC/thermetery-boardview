@@ -1,0 +1,69 @@
+name: Build Android debug APK
+
+on:
+  push:
+    branches: [fix/28-allegro-brd]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-debug-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.13'
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
+        with:
+          gradle-version: '8.10.2'
+          cache-disabled: true
+
+      - name: Check Android SDK and Python
+        run: |
+          if [[ ! -e "$ANDROID_HOME/platforms/android-35/android.jar" ||
+                ! -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" ]]; then
+            sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          fi
+          echo "CHAQUOPY_BUILD_PYTHON=$(command -v python)" >> "$GITHUB_ENV"
+          python -m unittest discover -s tests -p test_allegro_parser.py
+
+      - name: Assemble debug APK
+        run: gradle -p android :app:assembleDebug --no-daemon --console=plain
+
+      - name: Verify debug identity, signing and alignment
+        run: |
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          apk=android/app/build/outputs/apk/debug/app-debug.apk
+          "$tools/apksigner" verify --verbose --print-certs "$apk"
+          "$tools/zipalign" -c -P 16 4 "$apk"
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging"
+          grep -F "package: name='com.thermetery.boardview.debug'" "$RUNNER_TEMP/badging"
+          grep -F 'application-debuggable' "$RUNNER_TEMP/badging"
+          grep -F 'native-code:' "$RUNNER_TEMP/badging"
+          mkdir dist
+          cp "$apk" dist/Boardview-debug.apk
+          cd dist
+          sha256sum Boardview-debug.apk | tee SHA256SUMS.txt
+
+      - name: Upload verified APK
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: Boardview-debug-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14

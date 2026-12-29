@@ -136,6 +136,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Keep debug-signed builds and their data separate from the release.
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(
