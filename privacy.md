@@ -1,6 +1,6 @@
 # Thermetery Boardview — Privacy Policy
 
-*Effective: November 17, 2026*
+*Last updated December 29, 2026*
 
 Thermetery Technology LLC ("we") publishes Thermetery Boardview ("the app")
 for iPhone and iPad. This policy explains how the app handles information.
@@ -9,12 +9,23 @@ for iPhone and iPad. This policy explains how the app handles information.
 
 The app does not collect, store on our servers, share, or sell any personal
 or usage information. It has no accounts, no analytics, no advertising, no
-tracking, and no third-party SDKs.
+tracking, advertising SDKs or analytics SDKs. The bundled Python runtime
+and NumPy library process boards locally.
 
-## No network access
+## Local processing and external links
 
-The app does not connect to the internet. All parsing and rendering of board
-files happens on your device.
+All parsing and rendering happens on your device. Boardview does not
+upload your boards or keys. If you select a cloud file, the Files app or
+your file provider may download it to your device.
+
+Links in About open GitHub in your browser. Opening a pre-filled issue
+form sends GitHub the app version and build, device model, system version
+and, if available, the current board format in the URL. This happens
+when the page opens. The URL excludes file names, board contents and
+keys. GitHub handles the visit under its own
+[privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+Issues and attachments you submit are public. Leave out private information,
+keys and files you do not have permission to share.
 
 ## Files you open
 

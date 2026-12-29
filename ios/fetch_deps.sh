@@ -22,7 +22,7 @@ mkdir -p vendor
 
 if [ ! -d vendor/Python.xcframework ]; then
     echo "Downloading Python-Apple-support ${PY_SUPPORT_TAG}..."
-    curl -sL -o vendor/python-ios-support.tar.gz "$PY_SUPPORT_URL"
+    curl -fsSL --retry 3 -o vendor/python-ios-support.tar.gz "$PY_SUPPORT_URL"
     tar xzf vendor/python-ios-support.tar.gz -C vendor
     rm vendor/python-ios-support.tar.gz
 else
@@ -36,7 +36,7 @@ fetch_numpy() {
         return
     fi
     echo "Downloading numpy ${NUMPY_VERSION} for ${platform}..."
-    curl -sL -o "vendor/$wheel" "$NUMPY_BASE/$wheel"
+    curl -fsSL --retry 3 -o "vendor/$wheel" "$NUMPY_BASE/$wheel"
     mkdir -p "$dest"
     unzip -qo "vendor/$wheel" -d "$dest"
     rm "vendor/$wheel"

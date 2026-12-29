@@ -720,7 +720,26 @@ extension ViewController: WKScriptMessageHandler {
         case "openUrl":
             let raw = body["url"] as? String ?? ""
             if Self.isAllowedExternalURL(raw), let url = URL(string: raw) {
-                UIApplication.shared.open(url)
+                // Opening the pre-filled report sends its URL to GitHub even
+                // before the user submits an issue. Offer a blank form too.
+                if raw.hasPrefix(Self.repoURL + "/issues/new?") {
+                    let alert = UIAlertController(
+                        title: "Open GitHub to report an issue?",
+                        message: "A pre-filled report sends the app version, device model, OS version and current board format to GitHub when the page opens. It excludes board names, files and keys. Submitted issues are public.",
+                        preferredStyle: .alert)
+                    alert.addAction(UIAlertAction(title: "Include details", style: .default) { _ in
+                        UIApplication.shared.open(url)
+                    })
+                    alert.addAction(UIAlertAction(title: "Open blank form", style: .default) { _ in
+                        if let blank = URL(string: Self.repoURL + "/issues/new") {
+                            UIApplication.shared.open(blank)
+                        }
+                    })
+                    alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+                    present(alert, animated: true)
+                } else {
+                    UIApplication.shared.open(url)
+                }
             } else {
                 Self.jsLog.error("openUrl refused: \(raw, privacy: .public)")
             }
@@ -752,9 +771,50 @@ extension ViewController: WKNavigationDelegate {
             for script in queued {
                 webView.evaluateJavaScript(script, completionHandler: nil)
             }
+            #if targetEnvironment(simulator) && BOARDVIEW_SMOKE
+            runReviewExample()
+            #endif
         }
     }
 }
+
+#if targetEnvironment(simulator) && BOARDVIEW_SMOKE
+// CI installs only the synthetic example in a fresh simulator's Documents.
+// Exercise the same import and search paths as the Files hand-off and Return key.
+extension ViewController {
+    private func runReviewExample() {
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let file = docs.appendingPathComponent("Boardview-Demo.brd")
+        handleExternalOpen(url: file, openInPlace: false)
+        func waitForBoard(_ retries: Int) {
+            guard retries > 0 else { return }
+            guard boardOpen else {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+                    if self != nil { waitForBoard(retries - 1) }
+                }
+                return
+            }
+            webView.evaluateJavaScript("""
+                (() => {
+                    const search = document.getElementById('bv-search');
+                    const ref = document.getElementById('bv-panel-ref');
+                    const privacy = document.getElementById('bv-about-privacy');
+                    if (!privacy || privacy.classList.contains('hidden')) return false;
+                    return ['U1', 'SDA'].every(query => {
+                        search.value = query;
+                        search.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter'}));
+                        return ref.textContent === query;
+                    });
+                })()
+                """) { result, error in
+                guard error == nil, result as? Bool == true else { return }
+                try? Data("OK".utf8).write(to: docs.appendingPathComponent("review-passed"), options: .atomic)
+            }
+        }
+        waitForBoard(200)
+    }
+}
+#endif
 
 // MARK: - UIDocumentPickerDelegate
 

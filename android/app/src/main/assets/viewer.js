@@ -2100,6 +2100,14 @@
     document.getElementById("bv-about-repo").addEventListener("click", function () {
       openExternal(REPO_URL);
     });
+    // The published policy currently covers the iPhone and iPad app.
+    if (appInfo().platform === "iOS") {
+      var privacy = document.getElementById("bv-about-privacy");
+      privacy.classList.remove("hidden");
+      privacy.addEventListener("click", function () {
+        openExternal(REPO_URL + "/blob/main/privacy.md");
+      });
+    }
     document.getElementById("bv-about-license").addEventListener("click", function () {
       openExternal(LICENSE_URL);
     });

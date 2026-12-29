@@ -85,7 +85,7 @@ targets:
             UTTypeConformsTo: [public.data]
             UTTypeTagSpecification: {public.filename-extension: [cad]}
           - UTTypeIdentifier: com.thermetery.boardview.brd
-            UTTypeDescription: OpenBoardView ASCII boardview
+            UTTypeDescription: OpenBoardView / Allegro boardview
             UTTypeConformsTo: [public.data]
             UTTypeTagSpecification: {public.filename-extension: [brd, brd2, bv]}
           - UTTypeIdentifier: com.thermetery.boardview.asc

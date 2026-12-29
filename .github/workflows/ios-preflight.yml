@@ -1,0 +1,78 @@
+name: iOS App Store preflight
+
+on:
+  push:
+    branches: [fix/28-allegro-brd]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-preflight-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 40
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Select stable Xcode and install XcodeGen
+        run: |
+          test "$(uname -m)" = arm64
+          # Prefer the latest non-beta Xcode 27 if the runner provides one.
+          xcode=$(python3 - <<'PY'
+          import pathlib, re
+          apps = [p for p in pathlib.Path("/Applications").glob("Xcode_27*.app")
+                  if re.fullmatch(r"Xcode_27(?:[.][0-9]+)*[.]app", p.name)]
+          if apps:
+              print(max(apps, key=lambda p: tuple(map(int, p.stem[6:].split(".")))))
+          PY
+          )
+          if [[ -n "$xcode" ]]; then
+            echo "DEVELOPER_DIR=$xcode/Contents/Developer" >> "$GITHUB_ENV"
+          fi
+          command -v xcodegen || brew install xcodegen
+      - name: Generate native iPhone and iPad project
+        working-directory: ios
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          ./fetch_deps.sh
+          xcodegen generate
+      - name: Archive Release for physical devices without distribution signing
+        run: |
+          xcodebuild -quiet -project ios/Boardview.xcodeproj -scheme Boardview \
+            -configuration Release -xcconfig ios/AppStore.xcconfig \
+            -destination generic/platform=iOS -archivePath "$RUNNER_TEMP/Boardview.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive
+      - name: Check device archive and packaged modules
+        run: |
+          app="$RUNNER_TEMP/Boardview.xcarchive/Products/Applications/Boardview.app"
+          python3 ios/check_ios_app.py "$app"
+          xcrun lipo "$app/Boardview" -verify_arch arm64
+          for name in Python tvw_native xzz_native rc6_native; do
+            xcrun lipo "$app/Frameworks/$name.framework/$name" -verify_arch arm64
+          done
+      - name: Build for Apple silicon simulators
+        run: |
+          xcodebuild -quiet -project ios/Boardview.xcodeproj -scheme Boardview \
+            -configuration Release -xcconfig ios/AppStore.xcconfig \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/Sim" \
+            ARCHS=arm64 SWIFT_ACTIVE_COMPILATION_CONDITIONS=BOARDVIEW_SMOKE build
+      - name: Import and search original example on iPhone and iPad
+        run: |
+          python3 ios/check_simulators.py \
+            "$RUNNER_TEMP/Sim/Build/Products/Release-iphonesimulator/Boardview.app" \
+            "$RUNNER_TEMP/previews"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: Simulator-previews-${{ github.sha }}
+          path: ${{ runner.temp }}/previews/*.png
+          if-no-files-found: error
+          retention-days: 14
