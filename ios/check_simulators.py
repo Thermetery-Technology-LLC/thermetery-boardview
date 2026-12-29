@@ -1,6 +1,7 @@
 """Install the unsigned-for-distribution simulator build and exercise the synthetic demo."""
 import json
 from pathlib import Path
+import runpy
 import shutil
 import subprocess
 import sys
@@ -23,7 +24,7 @@ def device(family):
     raise RuntimeError(f"No available {family} Simulator")
 
 
-def run(family, app, output):
+def run(family, app, output, binary):
     selected = device(family)
     uid = selected["udid"]
     print("Testing", selected["name"], uid, flush=True)
@@ -37,15 +38,20 @@ def run(family, app, output):
         if passed.exists():
             raise RuntimeError("A clean CI simulator is required")
         shutil.copyfile("ios/review/Boardview-Demo.brd", docs / "Boardview-Demo.brd")
-        print(sim("launch", uid, bundle), flush=True)
-        for _ in range(90):
-            time.sleep(1)
-            if passed.is_file() and passed.read_text() == "OK":
-                print(f"{family} imported demo, found U1 and SDA and exposed privacy link", flush=True)
+        (docs / "Synthetic.brd").write_bytes(binary)
+        for mode, args in (("ASCII", []), ("binary", ["--binary-review"])):
+            print(sim("launch", uid, bundle, *args), flush=True)
+            for _ in range(90):
+                time.sleep(1)
+                if passed.is_file() and passed.read_text() == mode:
+                    print(f"{family} {mode} import, reference search, net search and privacy link passed", flush=True)
+                    break
+            else:
+                raise RuntimeError(f"{family} failed the {mode} checks")
+            if mode == "ASCII":
                 time.sleep(2)
                 sim("io", uid, "screenshot", str(output / (family + ".png")))
-                return
-        raise RuntimeError(f"{family} did not complete the import and search checks")
+                sim("terminate", uid, bundle)
     finally:
         sim("shutdown", uid)
 
@@ -53,5 +59,7 @@ def run(family, app, output):
 if __name__ == "__main__":
     output = Path(sys.argv[2])
     output.mkdir(parents=True, exist_ok=True)
+    sys.path.insert(0, str(Path.cwd()))
+    binary, _ = runpy.run_path("tests/test_allegro_parser.py")["_board"]()
     for family in ("iPhone", "iPad"):
-        run(family, sys.argv[1], output)
+        run(family, sys.argv[1], output, binary)

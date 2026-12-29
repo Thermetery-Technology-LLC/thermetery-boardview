@@ -9,12 +9,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: ios-preflight-${{ github.ref }}
+  group: ios-preflight-27-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   ios:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 40
     env:
       HOMEBREW_NO_AUTO_UPDATE: '1'
@@ -22,21 +22,10 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Select stable Xcode and install XcodeGen
+      - name: Check Xcode 27 and install XcodeGen
         run: |
           test "$(uname -m)" = arm64
-          # Prefer the latest non-beta Xcode 27 if the runner provides one.
-          xcode=$(python3 - <<'PY'
-          import pathlib, re
-          apps = [p for p in pathlib.Path("/Applications").glob("Xcode_27*.app")
-                  if re.fullmatch(r"Xcode_27(?:[.][0-9]+)*[.]app", p.name)]
-          if apps:
-              print(max(apps, key=lambda p: tuple(map(int, p.stem[6:].split(".")))))
-          PY
-          )
-          if [[ -n "$xcode" ]]; then
-            echo "DEVELOPER_DIR=$xcode/Contents/Developer" >> "$GITHUB_ENV"
-          fi
+          xcrun --sdk iphoneos --show-sdk-version | grep '^27[.]'
           command -v xcodegen || brew install xcodegen
       - name: Generate native iPhone and iPad project
         working-directory: ios
@@ -65,7 +54,7 @@ jobs:
             -configuration Release -xcconfig ios/AppStore.xcconfig \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/Sim" \
             ARCHS=arm64 SWIFT_ACTIVE_COMPILATION_CONDITIONS=BOARDVIEW_SMOKE build
-      - name: Import and search original example on iPhone and iPad
+      - name: Import and search synthetic ASCII and binary BRDs on iPhone and iPad
         run: |
           python3 ios/check_simulators.py \
             "$RUNNER_TEMP/Sim/Build/Products/Release-iphonesimulator/Boardview.app" \

@@ -784,13 +784,15 @@ extension ViewController: WKNavigationDelegate {
 extension ViewController {
     private func runReviewExample() {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let file = docs.appendingPathComponent("Boardview-Demo.brd")
+        let binary = ProcessInfo.processInfo.arguments.contains("--binary-review")
+        let file = docs.appendingPathComponent(binary ? "Synthetic.brd" : "Boardview-Demo.brd")
+        let queries = binary ? "['P5', 'SIG']" : "['U1', 'SDA']"
         handleExternalOpen(url: file, openInPlace: false)
         func waitForBoard(_ retries: Int) {
             guard retries > 0 else { return }
             guard boardOpen else {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
-                    if self != nil { waitForBoard(retries - 1) }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                    waitForBoard(retries - 1)
                 }
                 return
             }
@@ -800,7 +802,7 @@ extension ViewController {
                     const ref = document.getElementById('bv-panel-ref');
                     const privacy = document.getElementById('bv-about-privacy');
                     if (!privacy || privacy.classList.contains('hidden')) return false;
-                    return ['U1', 'SDA'].every(query => {
+                    return \(queries).every(query => {
                         search.value = query;
                         search.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter'}));
                         return ref.textContent === query;
@@ -808,7 +810,8 @@ extension ViewController {
                 })()
                 """) { result, error in
                 guard error == nil, result as? Bool == true else { return }
-                try? Data("OK".utf8).write(to: docs.appendingPathComponent("review-passed"), options: .atomic)
+                let mode = binary ? "binary" : "ASCII"
+                try? Data(mode.utf8).write(to: docs.appendingPathComponent("review-passed"), options: .atomic)
             }
         }
         waitForBoard(200)
