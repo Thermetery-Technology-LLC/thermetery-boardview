@@ -1,10 +1,10 @@
 # Review the tagged workflow and pinned source before approving the deployment.
 # Only the protected boardview-testflight environment should hold Apple secrets.
-name: Boardview TestFlight 1.3.1 (10)
+name: Boardview TestFlight 1.3.1 (11)
 
 'on':
   push:
-    tags: ['ios-testflight-1.3.1-10']
+    tags: ['ios-testflight-1.3.1-11']
 
 permissions:
   contents: read
@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   testflight:
-    if: github.repository == 'Thermetery-Technology-LLC/thermetery-boardview' && github.ref == 'refs/tags/ios-testflight-1.3.1-10' && github.event.created && !github.event.deleted
+    if: github.repository == 'Thermetery-Technology-LLC/thermetery-boardview' && github.ref == 'refs/tags/ios-testflight-1.3.1-11' && github.event.created && !github.event.deleted
     environment: boardview-testflight
     runs-on: macos-26-intel
     timeout-minutes: 45
@@ -26,13 +26,13 @@ jobs:
       - name: Check out the exact source tested on iPhone and iPad
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          ref: 312aa0a3a9fcb67019d4844a9ba08c77408002b7
+          ref: 25251ab6242e7f39cf30e01caab73f27468596e4
           persist-credentials: false
 
       - name: Verify inputs and generate the native project
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 312aa0a3a9fcb67019d4844a9ba08c77408002b7
+          test "$(git rev-parse HEAD)" = 25251ab6242e7f39cf30e01caab73f27468596e4
           xcodebuild -version
           sdk=$(xcrun --sdk iphoneos --show-sdk-version)
           minimum=26
@@ -71,7 +71,7 @@ jobs:
           unset KEY_ID ISSUER_ID
           archive="$secure/Boardview.xcarchive"
           if ! xcodebuild -quiet -project ios/Boardview.xcodeproj -scheme Boardview \
-              -configuration Release -xcconfig "$PWD/ios/AppStore.xcconfig" \
+              -configuration Release MARKETING_VERSION=1.3.1 CURRENT_PROJECT_VERSION=11 \
               -destination generic/platform=iOS -archivePath "$archive" \
               DEVELOPMENT_TEAM=TBF6XLG285 CODE_SIGN_STYLE=Automatic \
               "${auth[@]}" archive >"$secure/archive.log" 2>&1; then
@@ -82,7 +82,7 @@ jobs:
           python3 -I ios/check_ios_app.py "$app"
           test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = com.thermetery.boardview
           test "$(plutil -extract CFBundleShortVersionString raw "$app/Info.plist")" = 1.3.1
-          test "$(plutil -extract CFBundleVersion raw "$app/Info.plist")" = 10
+          test "$(plutil -extract CFBundleVersion raw "$app/Info.plist")" = 11
           xcrun lipo "$app/Boardview" -verify_arch arm64
           codesign --verify --deep --strict "$app"
           codesign -dv --verbose=4 "$app" 2>&1 | grep -x 'TeamIdentifier=TBF6XLG285' >/dev/null
@@ -101,4 +101,4 @@ jobs:
             echo "::error::Distribution signing or upload failed. Check Apple processing status before retrying."
             exit 1
           fi
-          echo 'Xcode reported upload success. Confirm 1.3.1 (10) is processed in TestFlight.'
+          echo 'Xcode reported upload success. Confirm 1.3.1 (11) is processed in TestFlight.'
