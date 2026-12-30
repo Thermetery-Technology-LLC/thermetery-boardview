@@ -1,0 +1,104 @@
+# Review the tagged workflow and pinned source before approving the deployment.
+# Only the protected boardview-testflight environment should hold Apple secrets.
+name: Boardview TestFlight 1.3.1 (10)
+
+'on':
+  push:
+    tags: ['ios-testflight-1.3.1-10']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: boardview-ios-upload
+  cancel-in-progress: false
+
+jobs:
+  testflight:
+    if: github.repository == 'Thermetery-Technology-LLC/thermetery-boardview' && github.ref == 'refs/tags/ios-testflight-1.3.1-10' && github.event.created && !github.event.deleted
+    environment: boardview-testflight
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out the exact source tested on iPhone and iPad
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: 312aa0a3a9fcb67019d4844a9ba08c77408002b7
+          persist-credentials: false
+
+      - name: Verify inputs and generate the native project
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 312aa0a3a9fcb67019d4844a9ba08c77408002b7
+          xcodebuild -version
+          sdk=$(xcrun --sdk iphoneos --show-sdk-version)
+          minimum=26
+          if [[ $(date -u +%Y%m) -ge 202704 ]]; then minimum=27; fi
+          [[ ${sdk%%.*} -ge $minimum ]] || { echo "Please review the iOS SDK version $sdk"; exit 1; }
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o xcodegen.zip \
+            https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  xcodegen.zip" | shasum -a 256 -c -
+          unzip -q xcodegen.zip
+          cd "$GITHUB_WORKSPACE/ios"
+          ./fetch_deps.sh
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
+
+      - name: Authorize automatic signing, verify the archive and upload to Apple
+        env:
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ "$KEY_ID" =~ ^[A-Z0-9]{10}$ && "$ISSUER_ID" =~ ^[0-9A-Fa-f-]{36}$ && -n "$PRIVATE_KEY" ]] || {
+            echo "::error::Missing or invalid App Store Connect environment secrets."
+            exit 1
+          }
+          secure=$(mktemp -d "$RUNNER_TEMP/boardview-sign.XXXXXXXX")
+          trap 'rm -f "$secure/AuthKey.p8" "$secure/archive.log" "$secure/export.log"' EXIT
+          key="$secure/AuthKey.p8"
+          printf '%s\n' "$PRIVATE_KEY" | tr -d '\r' > "$key"
+          unset PRIVATE_KEY
+          grep -qx -- '-----BEGIN PRIVATE KEY-----' "$key"
+          grep -qx -- '-----END PRIVATE KEY-----' "$key"
+          auth=(-allowProvisioningUpdates -authenticationKeyPath "$key"
+                -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID")
+          unset KEY_ID ISSUER_ID
+          archive="$secure/Boardview.xcarchive"
+          if ! xcodebuild -quiet -project ios/Boardview.xcodeproj -scheme Boardview \
+              -configuration Release -xcconfig "$PWD/ios/AppStore.xcconfig" \
+              -destination generic/platform=iOS -archivePath "$archive" \
+              DEVELOPMENT_TEAM=TBF6XLG285 CODE_SIGN_STYLE=Automatic \
+              "${auth[@]}" archive >"$secure/archive.log" 2>&1; then
+            echo "::error::Signed archive failed. Check team provisioning, development certificate capacity and signing permissions."
+            exit 1
+          fi
+          app="$archive/Products/Applications/Boardview.app"
+          python3 -I ios/check_ios_app.py "$app"
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = com.thermetery.boardview
+          test "$(plutil -extract CFBundleShortVersionString raw "$app/Info.plist")" = 1.3.1
+          test "$(plutil -extract CFBundleVersion raw "$app/Info.plist")" = 10
+          xcrun lipo "$app/Boardview" -verify_arch arm64
+          codesign --verify --deep --strict "$app"
+          codesign -dv --verbose=4 "$app" 2>&1 | grep -x 'TeamIdentifier=TBF6XLG285' >/dev/null
+          options="$secure/ExportOptions.plist"
+          plutil -create xml1 "$options"
+          plutil -insert teamID -string TBF6XLG285 "$options"
+          plutil -insert signingStyle -string automatic "$options"
+          plutil -insert method -string app-store-connect "$options"
+          plutil -insert destination -string upload "$options"
+          plutil -insert manageAppVersionAndBuildNumber -bool NO "$options"
+          plutil -insert uploadSymbols -bool YES "$options"
+          plutil -lint "$options"
+          if ! xcodebuild -exportArchive -archivePath "$archive" \
+              -exportOptionsPlist "$options" -exportPath "$secure/export" \
+              "${auth[@]}" >"$secure/export.log" 2>&1; then
+            echo "::error::Distribution signing or upload failed. Check Apple processing status before retrying."
+            exit 1
+          fi
+          echo 'Xcode reported upload success. Confirm 1.3.1 (10) is processed in TestFlight.'
