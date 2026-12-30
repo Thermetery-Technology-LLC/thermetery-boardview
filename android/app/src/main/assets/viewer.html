@@ -69,11 +69,14 @@
   </div>
 </div>
 
-<!-- Shown after the panel is closed: brings the last selection back. -->
-<button id="bv-reopen" class="hidden" type="button" title="Reopen details">
-  <span id="bv-reopen-arrow">&#9652;</span>
-  <span id="bv-reopen-name"></span>
-</button>
+<div id="bv-footer">
+  <div id="bv-status"></div>
+  <!-- Shown after the panel is closed: brings the last selection back. -->
+  <button id="bv-reopen" class="hidden" type="button" title="Reopen details">
+    <span id="bv-reopen-arrow">&#9652;</span>
+    <span id="bv-reopen-name"></span>
+  </button>
+</div>
 
 <div id="bv-about" class="hidden" role="dialog" aria-modal="true" aria-labelledby="bv-about-title">
   <div id="bv-about-card">
@@ -128,7 +131,6 @@
   </div>
 </div>
 
-<div id="bv-status"></div>
 <div id="bv-toast" class="hidden"></div>
 
 <!-- dev harness (desktop browser only; hidden when window.Android exists) -->

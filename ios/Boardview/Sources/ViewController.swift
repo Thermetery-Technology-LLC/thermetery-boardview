@@ -802,11 +802,30 @@ extension ViewController {
                     const ref = document.getElementById('bv-panel-ref');
                     const privacy = document.getElementById('bv-about-privacy');
                     if (!privacy || privacy.classList.contains('hidden')) return false;
-                    return \(queries).every(query => {
+                    const found = \(queries).every(query => {
                         search.value = query;
                         search.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter'}));
                         return ref.textContent === query;
                     });
+                    if (!found) return false;
+
+                    // A long unbroken board name must wrap beside the reopen button.
+                    document.getElementById('bv-panel-close').click();
+                    const status = document.getElementById('bv-status');
+                    const reopen = document.getElementById('bv-reopen');
+                    const original = status.textContent;
+                    window.bv.onStatus('ALL · ' + 'LONG_BOARD_'.repeat(22) + ' · 25 parts · 23 nets');
+                    const text = status.getBoundingClientRect();
+                    const button = reopen.getBoundingClientRect();
+                    const fits = text.height > 1.5 * parseFloat(getComputedStyle(status).fontSize)
+                        && status.scrollWidth <= status.clientWidth + 1
+                        && status.scrollHeight <= status.clientHeight + 1
+                        && text.left >= 0 && text.bottom <= innerHeight
+                        && text.right < button.left && button.right <= innerWidth;
+                    window.bv.onStatus('');
+                    reopen.click();
+                    return fits && status.textContent === original
+                        && document.getElementById('bv-panel').classList.contains('open');
                 })()
                 """) { result, error in
                 guard error == nil, result as? Bool == true else { return }

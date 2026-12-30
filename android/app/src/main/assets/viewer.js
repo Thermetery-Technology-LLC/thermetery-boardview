@@ -60,6 +60,7 @@
   var canvas   = document.getElementById("bv-canvas");
   var ctx      = canvas.getContext("2d");
   var elStatus = document.getElementById("bv-status");
+  var elFooter = document.getElementById("bv-footer");
   var elToast  = document.getElementById("bv-toast");
   var elPanel  = document.getElementById("bv-panel");
   var elPanelRef  = document.getElementById("bv-panel-ref");
@@ -227,7 +228,11 @@
 
   function fitInsets() {
     var top = (elToolbar ? elToolbar.offsetHeight : 56) + 10;
-    return { t: top, r: 12, b: 34, l: 12 };
+    // Keep the fitted board above the actual footer, including wrapped text
+    // and the home indicator. The side insets also account for a notch.
+    var footer = elFooter.getBoundingClientRect();
+    return { t: top, r: cssW - footer.right + 4,
+             b: Math.max(34, cssH - footer.top + 10), l: footer.left + 4 };
   }
 
   function fitView() {
@@ -586,9 +591,7 @@
     elStatus.textContent = text || "";
   }
 
-  // Desktop status bar (viewer.py _update_status), narrowed for a phone:
-  // the parts that change with what you are doing come first so a long
-  // title is what gets ellipsised, not the measurement.
+  // Keep the active measurement and layer first when the footer wraps.
   function layerLabel() {
     var name = (layerIdx < 0) ? "ALL" : String(board.layers[layerIdx]);
     // Synthetic MST connectivity must never pass for routed copper.
@@ -608,11 +611,12 @@
     if (measureMode) bits.push(measureStatus());
     bits.push(layerLabel());
     bits.push(board.title);
-    bits.push(board.comps.length + " parts (" + board.nTop + " top / " +
-              board.nBottom + " bottom)");
-    bits.push(board.nets.length + " nets");
+    // Keep each count with its label across line breaks.
+    bits.push(board.comps.length + "\u00a0parts (" + board.nTop + "\u00a0top / " +
+              board.nBottom + "\u00a0bottom)");
+    bits.push(board.nets.length + "\u00a0nets");
     var nw = board.meta.warnings ? board.meta.warnings.length : 0;
-    if (nw) bits.push(nw + " warning" + (nw === 1 ? "" : "s"));
+    if (nw) bits.push(nw + "\u00a0warning" + (nw === 1 ? "" : "s"));
     setStatus(bits.join("  ·  "));
   }
 
@@ -631,6 +635,10 @@
   /* ------------------------------------------------------------------ *
    *  Canvas sizing
    * ------------------------------------------------------------------ */
+  function updateToolbarHeight() {
+    document.documentElement.style.setProperty("--bar-h", elToolbar.offsetHeight + "px");
+  }
+
   function resizeCanvas() {
     var nextDpr = Math.max(1, window.devicePixelRatio || 1);
     var nextCssW = window.innerWidth, nextCssH = window.innerHeight;
@@ -645,11 +653,7 @@
       canvas.width = w;
       canvas.height = h;
     }
-    // expose the (now two-row) toolbar height so chip/toast/errlog sit below it
-    if (elToolbar) {
-      document.documentElement.style.setProperty(
-        "--bar-h", elToolbar.offsetHeight + "px");
-    }
+    updateToolbarHeight();
     needRaster = true;
     scheduleRender();
   }
@@ -2380,7 +2384,7 @@
         activeTab: activeTab,
         measureMode: measureMode,
         measPts: measPts.map(function (p) { return { x: p.x, y: p.y, label: p.label }; }),
-        status: elStatus.textContent,
+        status: elStatus.textContent.replace(/\u00a0/g, " "),
         w2s: function (wx, wy) {           // world -> final screen (CSS px), live view
           return rotAboutCenter(wx * kxNow() + view.tx, -wy * view.k + view.ty, view.rot);
         }
@@ -2642,6 +2646,10 @@
    *  Boot
    * ------------------------------------------------------------------ */
   window.addEventListener("resize", resizeCanvas);
+  // WKWebView can apply the safe-area padding after the first canvas resize.
+  if (window.ResizeObserver) {
+    new ResizeObserver(updateToolbarHeight).observe(elToolbar, { box: "border-box" });
+  }
   if (window.visualViewport) {
     window.visualViewport.addEventListener("resize", resizeCanvas);
   }

@@ -516,17 +516,38 @@ html, body {
   word-break: break-word;
 }
 
-/* ---------- reopen pill (after the panel is closed) ---------- */
+/* Share the available width so the reopen button never covers board details.
+   Only the button intercepts gestures on the canvas. */
+
+#bv-footer {
+  position: fixed;
+  left: calc(8px + env(safe-area-inset-left, 0px));
+  right: calc(8px + env(safe-area-inset-right, 0px));
+  bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  z-index: 18;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+
+#bv-status {
+  flex: 1;
+  min-width: 0;
+  font: 11px/1.4 var(--mono);
+  color: var(--fg-dim);
+  text-shadow: 0 1px 2px #000;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
 
 #bv-reopen {
-  position: fixed;
-  right: 10px;
-  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
-  z-index: 20;
+  flex: none;
+  pointer-events: auto;
   display: flex;
   align-items: center;
   gap: 6px;
-  max-width: 60vw;
+  max-width: 45%;
   height: 36px;
   padding: 0 14px 0 10px;
   border: 1px solid var(--accent);
@@ -862,24 +883,6 @@ html, body {
 .bv-recent-clear.armed {
   color: var(--danger);
   font-weight: 600;
-}
-
-/* ---------- status line (bottom-left) ---------- */
-
-#bv-status {
-  position: fixed;
-  left: 8px;
-  bottom: calc(6px + env(safe-area-inset-bottom, 0px));
-  z-index: 18;
-  font-size: 11px;
-  font-family: var(--mono);
-  color: var(--fg-dim);
-  text-shadow: 0 1px 2px #000;
-  pointer-events: none;
-  max-width: 90vw;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* ---------- error toast ---------- */
